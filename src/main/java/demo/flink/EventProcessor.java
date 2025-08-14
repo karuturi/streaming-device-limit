@@ -20,25 +20,24 @@ public class EventProcessor {
         if (args.length > 0) {
             bootstrapServers = args[0];
         }
-        log.info("Bootstrap servers URL: {}", bootstrapServers);
+        //////log.info("Bootstrap servers URL: {}", bootstrapServers);
 
-        log.info("Flink job starting");  // Logging used for component test to check container started.
+        //////log.info("Flink job starting");  // Logging used for component test to check container started.
         KafkaConnectorFactory factory = new KafkaConnectorFactory(bootstrapServers);
         execute(StreamExecutionEnvironment.getExecutionEnvironment(),
                 factory.kafkaSource(SOURCE_TOPIC),
                 factory.kafkaSink(SINK_TOPIC));
-        log.info("Flink job has finished.");
+        //////log.info("Flink job has finished.");
     }
 
     protected static void execute(StreamExecutionEnvironment environment, KafkaSource<DemoEvent> kafkaSource, KafkaSink<DemoEvent> kafkaSink) {
         try {
             DataStream<DemoEvent> eventInputStream = environment
                 .fromSource(kafkaSource, WatermarkStrategy.noWatermarks(), "Kafka Source");
-            eventInputStream.map(new NameTransformerFunction())
-                .sinkTo(kafkaSink);
+            eventInputStream.map(new NameTransformerFunction()).sinkTo(kafkaSink);
             environment.execute("EventProcessor Job");
         } catch (Exception e) {
-            log.error("Failed to execute Flink job", e);
+            ////log.error("Failed to execute Flink job", e);
             throw new RuntimeException("Failed to execute Flink job", e);
         }
     }

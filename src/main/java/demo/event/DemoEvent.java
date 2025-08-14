@@ -1,10 +1,7 @@
 package demo.event;
 
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 @JsonSerialize
 @Builder
@@ -14,4 +11,12 @@ import lombok.NoArgsConstructor;
 public class DemoEvent {
 
     private String name;
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
 }

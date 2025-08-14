@@ -31,7 +31,7 @@ services:
             KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR:
 
     jobmanager:
-        image: flink:1.20-java17
+        image: flink:scala_2.12-java21
         expose:
             - "6123"
         ports:
@@ -41,7 +41,7 @@ services:
             - JOB_MANAGER_RPC_ADDRESS=jobmanager
 
     taskmanager:
-        image: flink:1.20-java17
+        image: flink:scala_2.12-java21
         expose:
             - "6121"
             - "6122"

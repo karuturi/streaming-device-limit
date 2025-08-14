@@ -93,7 +93,7 @@ This is configured to the Kafka bootstrap servers URL `kafka:9092` in the `pom.x
 <service.name>${project.name}</service.name>
 <kafka.enabled>true</kafka.enabled>
 <kafka.topics>demo-inbound,demo-outbound</kafka.topics>
-<service.startup.log.message>.*Flink job starting.*</service.startup.log.message>
+<service.startup.//log.message>.*Flink job starting.*</service.startup.//log.message>
 <service.application.args>kafka:9092</service.application.args>
 ```
 For more on the component tests see: https://github.com/lydtechconsulting/component-test-framework
