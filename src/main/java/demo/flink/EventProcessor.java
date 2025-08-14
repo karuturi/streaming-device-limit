@@ -6,14 +6,22 @@ import org.apache.flink.api.common.eventtime.WatermarkStrategy;
 import org.apache.flink.connector.kafka.sink.KafkaSink;
 import org.apache.flink.connector.kafka.source.KafkaSource;
 import org.apache.flink.streaming.api.datastream.DataStream;
+import org.apache.flink.streaming.api.datastream.SingleOutputStreamOperator;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
+import sahaj.config.FlinkConstants;
+import sahaj.functions.DeviceLimiterProcessFunction;
+import sahaj.functions.EventParser;
+import sahaj.model.Event;
+import sahaj.model.NotificationEvent;
+
+import java.time.Duration;
 
 @Slf4j
 public class EventProcessor {
 
     private static final String BOOTSTRAP_SERVERS_DEFAULT = "localhost:9092";
-    private static final String SOURCE_TOPIC = "demo-inbound";
-    private static final String SINK_TOPIC = "demo-outbound";
+    private static final String SOURCE_TOPIC = "streaming-events-1";
+    private static final String SINK_TOPIC = "device-notifications-1";
 
     public static void main(String[] args) {
         String bootstrapServers = BOOTSTRAP_SERVERS_DEFAULT;
@@ -30,15 +38,28 @@ public class EventProcessor {
         //////log.info("Flink job has finished.");
     }
 
-    protected static void execute(StreamExecutionEnvironment environment, KafkaSource<DemoEvent> kafkaSource, KafkaSink<DemoEvent> kafkaSink) {
+    protected static void execute(StreamExecutionEnvironment environment, KafkaSource<String> kafkaSource, KafkaSink<String> kafkaSink) {
         try {
-            DataStream<DemoEvent> eventInputStream = environment
+            DataStream<String> eventInputStream = environment
                 .fromSource(kafkaSource, WatermarkStrategy.noWatermarks(), "Kafka Source");
-            eventInputStream.map(new NameTransformerFunction()).sinkTo(kafkaSink);
+            DataStream<Event> eventStream = eventInputStream
+                    .map(new EventParser())
+                    .assignTimestampsAndWatermarks(
+                            WatermarkStrategy.<Event>forBoundedOutOfOrderness(Duration.ofSeconds(20))
+                                    .withTimestampAssigner((event, timestamp) -> event.eventTimestamp())
+                    );
+            SingleOutputStreamOperator<Void> processedStream = eventStream
+                    .keyBy(Event::userId)
+                    .process(new DeviceLimiterProcessFunction());
+
+            DataStream<NotificationEvent> notificationStream = processedStream.getSideOutput(FlinkConstants.NOTIFICATION_OUTPUT_TAG);
+
+//            eventInputStream.map(new NameTransformerFunction()).sinkTo(kafkaSink);
+            notificationStream.map(NotificationEvent::toString).sinkTo(kafkaSink);
             environment.execute("EventProcessor Job");
         } catch (Exception e) {
-            ////log.error("Failed to execute Flink job", e);
-            throw new RuntimeException("Failed to execute Flink job", e);
+//            log.error("Failed to execute Flink job", e);
+//            throw new RuntimeException("Failed to execute Flink job", e);
         }
     }
 }

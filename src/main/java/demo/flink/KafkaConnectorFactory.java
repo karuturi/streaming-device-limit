@@ -1,11 +1,15 @@
 package demo.flink;
 
 import demo.event.DemoEvent;
+import org.apache.flink.api.common.serialization.SimpleStringSchema;
 import org.apache.flink.connector.kafka.sink.KafkaRecordSerializationSchema;
 import org.apache.flink.connector.kafka.sink.KafkaSink;
 import org.apache.flink.connector.kafka.source.KafkaSource;
+import org.apache.flink.connector.kafka.source.enumerator.initializer.OffsetsInitializer;
 import org.apache.flink.formats.json.JsonDeserializationSchema;
 import org.apache.flink.formats.json.JsonSerializationSchema;
+import org.apache.kafka.common.protocol.types.Field;
+import sahaj.config.FlinkConstants;
 
 public class KafkaConnectorFactory {
 
@@ -15,20 +19,20 @@ public class KafkaConnectorFactory {
         this.bootstrapServers = bootstrapServers;
     }
 
-    public KafkaSource<DemoEvent> kafkaSource(String sourceTopic) {
-        return KafkaSource.<DemoEvent>builder()
+    public KafkaSource<String> kafkaSource(String sourceTopic) {
+        return KafkaSource.<String>builder()
                 .setBootstrapServers(bootstrapServers)
-                .setValueOnlyDeserializer(new JsonDeserializationSchema<>(DemoEvent.class))
+                .setValueOnlyDeserializer(new SimpleStringSchema())
                 .setTopics(sourceTopic)
                 .build();
     }
 
-    public KafkaSink<DemoEvent> kafkaSink(String sinkTopic) {
-        return KafkaSink.<DemoEvent>builder()
+    public KafkaSink<String> kafkaSink(String sinkTopic) {
+        return KafkaSink.<String>builder()
                 .setBootstrapServers(bootstrapServers)
                 .setRecordSerializer(
-                        KafkaRecordSerializationSchema.<DemoEvent>builder()
-                                .setValueSerializationSchema(new JsonSerializationSchema<>())
+                        KafkaRecordSerializationSchema.<String>builder()
+                                .setValueSerializationSchema(new SimpleStringSchema())
                                 .setTopic(sinkTopic)
                                 .build())
                 .build();
