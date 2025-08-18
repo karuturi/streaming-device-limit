@@ -93,13 +93,60 @@ java -jar build/libs/flink-kafka-connector-1.0.0-all.jar localhost:9094
 ```
 # Produce to source topic
 docker exec -ti kafka kafka-console-producer --bootstrap-server kafka:9093 --topic streaming-events-1
-{"userId":"u1","deviceId":"d1"}
+{"userId":"s1","deviceId":"de1"}
 
 # Consume from sink topic
 docker exec -ti kafka kafka-console-consumer --bootstrap-server kafka:9093 --topic device-notifications-1 --from-beginning
 ```
 
 Stop the local run by interrupting the `java -jar` process (Ctrl+C). To stop Docker services:
+```
+docker compose down
+```
+
+## Final steps: Run with Docker Flink cluster (Gradle)
+
+Use these concise steps to run everything in Docker with the Flink cluster and Kafka.
+
+1) Build fat jar
+```
+./gradlew clean shadowJar
+```
+
+2) Start Docker services (Flink JobManager/TaskManager, Kafka, Zookeeper, UI)
+```
+docker compose up -d
+```
+
+3) Create topics inside Kafka
+```
+docker exec -it kafka kafka-topics --create --topic streaming-events-1 --partitions 3 --if-not-exists --bootstrap-server kafka:9093
+docker exec -it kafka kafka-topics --create --topic device-notifications-1 --partitions 3 --if-not-exists --bootstrap-server kafka:9093
+```
+
+4) Submit job to Flink (use Docker network bootstrap `kafka:9093`)
+```
+JM=$(docker compose ps -q jobmanager)
+docker cp build/libs/flink-kafka-connector-1.0.0-all.jar "$JM":/job.jar
+docker exec -it "$JM" flink run -d -c demo.flink.EventProcessor /job.jar kafka:9093
+```
+
+5) Check Flink UI
+- Default: http://localhost:8082
+
+6) Verify I/O
+```
+# Produce to source topic
+docker exec -it kafka kafka-console-producer --bootstrap-server kafka:9093 --topic streaming-events-1
+{"userId":"u1","deviceId":"d1"}
+{"userId":"u1","deviceId":"d2"}
+{"userId":"u1","deviceId":"d3"}
+
+# Consume from sink topic
+docker exec -it kafka kafka-console-consumer --bootstrap-server kafka:9093 --topic device-notifications-1 --from-beginning
+```
+
+7) Stop
 ```
 docker compose down
 ```

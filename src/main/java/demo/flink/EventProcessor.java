@@ -24,7 +24,7 @@ public class EventProcessor {
         if (args.length > 0) {
             bootstrapServers = args[0];
         }
-        //////log.info("Bootstrap servers URL: {}", bootstrapServers);
+        log.info("Bootstrap servers URL: {}", bootstrapServers);
 
         //////log.info("Flink job starting");  // Logging used for component test to check container started.
         KafkaConnectorFactory factory = new KafkaConnectorFactory(bootstrapServers);
