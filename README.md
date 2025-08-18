@@ -57,6 +57,94 @@ java -jar target/flink-demo-1.0.0.jar
 java -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005 -jar target/flink-kafka-connector-1.0.0.jar
 ```
 
+## Run locally without a Flink cluster (Kafka in Docker, Flink in-process)
+
+You can run the job directly with `java -jar` without starting a Flink cluster. Kafka will still run in Docker.
+
+1) Start only Kafka (and Zookeeper, UI) from Docker Compose:
+```
+docker compose up -d zookeeper kafka kafka-ui
+```
+
+2) Create the required topics (inside the Kafka container):
+```
+docker exec -ti kafka kafka-topics --create --topic=streaming-events-1 --partitions 3 --if-not-exists --bootstrap-server=kafka:9093
+docker exec -ti kafka kafka-topics --create --topic=device-notifications-1 --partitions 3 --if-not-exists --bootstrap-server=kafka:9093
+```
+
+3) Build the runnable jar (choose one):
+- Gradle (fat jar):
+```
+./gradlew clean shadowJar
+```
+- Maven:
+```
+mvn clean package
+```
+
+4) Run the job locally against Docker Kafka (mapped to localhost:9094):
+- Gradle fat jar output:
+```
+java -jar build/libs/flink-kafka-connector-1.0.0-all.jar localhost:9094
+```
+- If using Maven jar output, adjust the jar path/name accordingly.
+
+5) Verify I/O using Kafka CLI in the container:
+```
+# Produce to source topic
+docker exec -ti kafka kafka-console-producer --bootstrap-server kafka:9093 --topic streaming-events-1
+{"userId":"u1","deviceId":"d1"}
+
+# Consume from sink topic
+docker exec -ti kafka kafka-console-consumer --bootstrap-server kafka:9093 --topic device-notifications-1 --from-beginning
+```
+
+Stop the local run by interrupting the `java -jar` process (Ctrl+C). To stop Docker services:
+```
+docker compose down
+```
+
+## Debugging
+
+Run and debug locally without starting a Flink cluster.
+
+### IntelliJ IDEA
+- Create an Application run configuration:
+  - Main class: `demo.flink.EventProcessor`
+  - Program arguments: `localhost:9094`
+  - Working directory: project root
+- Set breakpoints (e.g., `demo.flink.JsonParser`, `sahaj.functions.DeviceLimitProcessWindowFunction`, `demo.flink.EventProcessor#execute`) and click Debug.
+
+### Gradle (attach debugger)
+```
+./gradlew run --args 'localhost:9094' --debug-jvm
+```
+- Attach your IDE debugger to `localhost:5005`.
+
+### Fat jar with JDWP
+```
+./gradlew shadowJar
+java -agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=*:5005 \
+  -jar build/libs/flink-kafka-connector-1.0.0-all.jar localhost:9094
+```
+- Attach your IDE debugger to `localhost:5005` (it will wait because `suspend=y`).
+
+### Helpful tips
+- Increase logging in `src/main/resources/logback.xml` if needed.
+- To simplify stepping through operators, you can temporarily disable operator chaining in `EventProcessor` before building the pipeline:
+```
+environment.getConfig().setOperatorChaining(false);
+```
+- Use Kafka CLI (inside Docker) to test I/O while debugging:
+```
+# Produce to source topic
+docker exec -it kafka kafka-console-producer --bootstrap-server kafka:9093 --topic streaming-events-1
+{"userId":"u1","deviceId":"d1"}
+
+# Consume from sink topic
+docker exec -it kafka kafka-console-consumer --bootstrap-server kafka:9093 --topic device-notifications-1 --from-beginning
+```
+
 Produce a message to Kafka, which the Flink job will consume:
 ```
 docker exec -ti kafka kafka-console-producer --topic demo-inbound --bootstrap-server kafka:9093

@@ -1,0 +1,97 @@
+plugins {
+    id 'java'
+    id 'application'
+    id 'com.github.johnrengelman.shadow' version '8.1.1'
+}
+
+group = findProperty('group')
+version = findProperty('version')
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(findProperty('javaVersion') as String)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+// Removed strict conflict failure to allow Gradle to resolve to a single version
+
+dependencies {
+    compileOnly "org.projectlombok:lombok:${lombokVersion}"
+    annotationProcessor "org.projectlombok:lombok:${lombokVersion}"
+
+    implementation "javax.validation:validation-api:2.0.1.Final"
+    implementation "org.apache.commons:commons-lang3:3.14.0"
+
+    implementation "org.apache.flink:flink-core:${flinkVersion}"
+    implementation "org.apache.flink:flink-connector-base:${flinkVersion}"
+    implementation "org.apache.flink:flink-streaming-java:${flinkVersion}"
+    implementation "org.apache.flink:flink-connector-kafka:${kafkaConnectorVersion}"
+    implementation "org.apache.flink:flink-json:${flinkVersion}"
+    implementation "org.apache.flink:flink-clients:${flinkVersion}"
+
+    implementation "org.slf4j:slf4j-api:${slf4jVersion}"
+    implementation "ch.qos.logback:logback-classic:${logbackVersion}"
+
+    testCompileOnly "org.projectlombok:lombok:${lombokVersion}"
+    testAnnotationProcessor "org.projectlombok:lombok:${lombokVersion}"
+
+    testImplementation "org.apache.flink:flink-test-utils:${flinkVersion}"
+    testImplementation "org.junit.jupiter:junit-jupiter-api:${junitVersion}"
+    testRuntimeOnly "org.junit.jupiter:junit-jupiter-engine:${junitVersion}"
+    testImplementation "org.hamcrest:hamcrest:${hamcrestVersion}"
+    testImplementation "org.mockito:mockito-core:${mockitoVersion}"
+}
+
+test {
+    useJUnitPlatform()
+}
+
+application {
+    mainClass = 'demo.flink.EventProcessor'
+}
+
+jar {
+    manifest {
+        attributes(
+            'Main-Class': 'demo.flink.EventProcessor'
+        )
+    }
+}
+
+// Fat jar similar to Maven Shade
+shadowJar {
+    archiveClassifier.set('all')
+    mergeServiceFiles()
+}
+
+// Component test task mirroring Maven profile includes and system properties
+tasks.register('componentTest', Test) {
+    description = 'Runs component tests (*CT.*) with Testcontainers env and system properties.'
+    group = 'verification'
+
+    useJUnitPlatform()
+
+    // include only *CT.* tests
+    include "**/*CT.*"
+
+    // environment variables
+    environment "TESTCONTAINERS_REUSE_ENABLE", (findProperty('containers.stayup') ?: 'false')
+
+    // system properties mirroring Maven profile
+    systemProperty "service.name", project.name
+    systemProperty "kafka.enabled", "true"
+    systemProperty "kafka.topics", "demo-inbound,demo-outbound"
+    systemProperty "service.startup.log.message", ".*Flink job starting.*"
+    systemProperty "service.application.args", "kafka:9092"
+
+    testLogging {
+        events "passed", "skipped", "failed"
+    }
+}
+
+// Make componentTest run in check lifecycle when explicitly enabled
+// You can run: ./gradlew componentTest

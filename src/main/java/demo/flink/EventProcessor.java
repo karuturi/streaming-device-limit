@@ -15,7 +15,7 @@ import java.time.Duration;
 @Slf4j
 public class EventProcessor {
 
-    private static final String BOOTSTRAP_SERVERS_DEFAULT = "localhost:9092";
+    private static final String BOOTSTRAP_SERVERS_DEFAULT = "localhost:9094";
     private static final String SOURCE_TOPIC = "streaming-events-1";
     private static final String SINK_TOPIC = "device-notifications-1";
 
